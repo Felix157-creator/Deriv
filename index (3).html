@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deriv Traders X</title>
+<style>
+:root{--bg:#0d1b2a;--card:#16283d;--text:#eef4fa;--mute:#9fb3c8;--go:#f2b134}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:24px 20px}
+h1{font-size:2.2rem;line-height:1.15;margin:40px 0 12px}
+p,small{color:var(--mute)}
+button{width:100%;padding:14px;margin-top:12px;border-radius:8px;border:1px solid var(--go);background:none;color:var(--text);font:600 1rem system-ui;cursor:pointer}
+button.main{background:var(--go);color:var(--bg)}
+.acc{background:var(--card);border-radius:8px;padding:16px;margin-top:12px;display:flex;justify-content:space-between;gap:12px}
+footer{margin-top:48px}
+[hidden]{display:none!important}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:12px}
+nav button{width:auto;white-space:nowrap;margin:0;padding:8px 14px}
+nav button[aria-current]{background:var(--go);color:var(--bg)}
+a{color:var(--go)}
+select{width:100%;padding:12px;background:var(--card);color:var(--text);border:0;border-radius:8px;font:inherit}
+canvas{width:100%;background:var(--card);border-radius:8px;margin-top:12px}
+.digits{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center}
+.digits div{background:var(--card);border-radius:8px;padding:8px}
+</style>
+</head>
+<body>
+<main>
+<strong>Deriv Traders X</strong>
+<nav><button data-v="welcome" aria-current="page">Home</button><button data-v="analysis">Analysis</button><button data-v="bots">Free bots</button><button data-v="account">Account</button></nav>
+<p id="status" role="status"></p>
+<div id="welcome" class="view">
+  <h1>Welcome. Study the market, then trade.</h1>
+  <p>Live Volatility charts, digit analysis and free bot files for Deriv.</p>
+  <button class="main" data-v="account">Log in or sign up</button>
+  <button data-v="analysis">Open analysis tools</button>
+  <p>1. Create your Deriv account. 2. Check the analysis. 3. Try a bot on demo first.</p>
+</div>
+<div id="analysis" class="view" hidden>
+  <select id="market" aria-label="Market"></select>
+  <h2 id="price">Connecting…</h2>
+  <canvas id="chart" width="600" height="320" aria-label="Price chart"></canvas>
+  <small>Last 100 ticks. Gold line is the 20-tick average.</small>
+  <p id="stats"></p>
+  <div class="digits" id="digits"></div>
+  <small>Last digits over 1,000 ticks. Past digits do not predict the next one.</small>
+</div>
+<div id="bots" class="view" hidden>
+  <h2>Free bots</h2>
+  <p>Download a bot, open <a href="https://dbot.deriv.com" target="_blank" rel="noopener">Deriv Bot</a>, choose Import, and run it on your demo account. Martingale raises the stake after losses and can empty an account quickly.</p>
+<div class="acc"><span>Over 2<br><small>1s Volatility 25 · uses martingale</small></span><a href="over2.xml" download>Download</a></div><div class="acc"><span>Under 7<br><small>1s Volatility 25 · uses martingale</small></span><a href="under7.xml" download>Download</a></div><div class="acc"><span>Even / Odd with entry<br><small>1s Volatility 25 · uses martingale</small></span><a href="even-odd.xml" download>Download</a></div><div class="acc"><span>Digit Under bot 1<br><small>1s Volatility 10 · uses martingale</small></span><a href="digit-bot-1.xml" download>Download</a></div><div class="acc"><span>Digit Under bot 2, with sounds<br><small>1s Volatility 25 · uses martingale</small></span><a href="digit-bot-2.xml" download>Download</a></div><div class="acc"><span>Over autobot, fast<br><small>1s Volatility 50 · uses martingale</small></span><a href="over-fast.xml" download>Download</a></div><div class="acc"><span>Rise / Fall momentum switch<br><small>1s Volatility 25 · uses martingale</small></span><a href="rise-fall.xml" download>Download</a></div>
+</div>
+<div id="account" class="view" hidden>
+<section id="home">
+  <h1>Your Deriv account, one login away</h1>
+  <p>Sign in securely on Deriv’s own page. We never see your password.</p>
+  <button class="main" id="signup">Create a Deriv account</button>
+  <button id="login">Log in with Deriv</button>
+</section>
+<section id="dash" hidden>
+  <h1>Your accounts</h1>
+  <div id="list"></div>
+  <button id="logout">Log out</button>
+</section>
+</div>
+<footer><small>Trading involves high risk and you can lose your money. This is an independent third-party site. We may earn commission when you sign up through us, and a markup of up to 3% may apply to trades made through this app.</small></footer>
+</main>
+<script>
+const APP_ID = '35iZYtrWazMJ8fBcpHsJj';
+const REDIRECT = 'https://derivz.netlify.app/';
+const PARTNER = 'T53X5ERALW8B';
+const $ = id => document.getElementById(id);
+const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const random = () => b64(crypto.getRandomValues(new Uint8Array(48)));
+
+async function go(register) {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('v', verifier);
+  sessionStorage.setItem('s', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const q = new URLSearchParams({ response_type:'code', client_id:APP_ID, redirect_uri:REDIRECT,
+    scope:'trade account_manage', state, code_challenge:b64(new Uint8Array(hash)), code_challenge_method:'S256' });
+  if (register) { q.set('prompt','registration'); q.set('t', PARTNER); q.set('utm_medium','affiliate'); }
+  location.href = 'https://auth.deriv.com/oauth2/auth?' + q;
+}
+
+async function load() {
+  const r = await fetch('/api/accounts');
+  if (r.status === 401) return;
+  if (!r.ok) throw new Error('Could not load your accounts. Refresh to try again.');
+  const { data = [] } = await r.json();
+  $('list').replaceChildren(...[].concat(data).map(a => {
+    const row = document.createElement('div'); row.className = 'acc';
+    const name = document.createElement('span'), bal = document.createElement('strong');
+    name.textContent = `${a.account_type || 'Account'} ${a.account_id || ''}`;
+    bal.textContent = `${a.balance ?? ''} ${a.currency || ''}`;
+    row.append(name, bal); return row;
+  }));
+  if (!$('list').children.length) $('list').textContent = 'No Options account found yet.';
+  $('home').hidden = true; $('dash').hidden = false;
+}
+
+async function start() {
+  const p = new URLSearchParams(location.search);
+  if (p.has('code') || p.has('error')) {
+    history.replaceState({}, '', '/');
+    const state = sessionStorage.getItem('s'), verifier = sessionStorage.getItem('v');
+    sessionStorage.clear();
+    if (p.has('error') || !state || p.get('state') !== state) throw new Error('Login was not completed. Try again.');
+    const r = await fetch('/api/token', { method:'POST', body:JSON.stringify({ code:p.get('code'), verifier }) });
+    if (!r.ok) throw new Error('Deriv login failed. Try again.');
+  }
+  await load();
+}
+
+function view(v) {
+  document.querySelectorAll('.view').forEach(e => e.hidden = e.id !== v);
+  document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.v === v));
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => view(b.dataset.v));
+if (location.search) view('account');
+
+const markets = { R_10:'Volatility 10', R_25:'Volatility 25', R_50:'Volatility 50', R_75:'Volatility 75', R_100:'Volatility 100',
+  '1HZ10V':'Volatility 10 (1s)', '1HZ25V':'Volatility 25 (1s)', '1HZ50V':'Volatility 50 (1s)', '1HZ75V':'Volatility 75 (1s)', '1HZ100V':'Volatility 100 (1s)' };
+for (const [k, n] of Object.entries(markets)) $('market').add(new Option(n, k));
+let ws, ticks = [], dp = 2;
+
+function draw() {
+  if (!ticks.length) return;
+  const last = ticks.slice(-120), shown = last.slice(-100), c = $('chart').getContext('2d');
+  const avg = last.slice(19).map((_, i) => last.slice(i, i + 20).reduce((a, b) => a + b) / 20);
+  const lo = Math.min(...shown), hi = Math.max(...shown);
+  c.clearRect(0, 0, 600, 320);
+  for (const [line, color] of [[shown, '#eef4fa'], [avg.slice(-100), '#f2b134']]) {
+    c.beginPath(); c.strokeStyle = color; c.lineWidth = 2;
+    line.forEach((p, i) => c.lineTo((i + 100 - line.length) * 6, 305 - (p - lo) / (hi - lo || 1) * 290));
+    c.stroke();
+  }
+  const d = ticks.map(p => Number(p.toFixed(dp).slice(-1))), n = d.length;
+  const pct = f => (d.filter(f).length / n * 100).toFixed(1) + '%';
+  const up = shown.filter((p, i) => i && p > shown[i - 1]).length;
+  $('price').textContent = ticks.at(-1).toFixed(dp);
+  $('stats').textContent = `Even ${pct(x => x % 2 === 0)}, odd ${pct(x => x % 2)}. Over 2: ${pct(x => x > 2)}. Under 7: ${pct(x => x < 7)}. Rising ticks: ${(up / (shown.length - 1) * 100).toFixed(0)}%.`;
+  $('digits').replaceChildren(...[0,1,2,3,4,5,6,7,8,9].map(i => {
+    const e = document.createElement('div'); e.textContent = `${i}: ${pct(x => x === i)}`; return e;
+  }));
+}
+
+function connect() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  ticks = []; $('price').textContent = 'Connecting…';
+  ws = new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
+  ws.onopen = () => ws.send(JSON.stringify({ ticks_history: $('market').value, end: 'latest', count: 1000, style: 'ticks', subscribe: 1 }));
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.error) { $('price').textContent = m.error.message; return; }
+    if (m.pip_size != null) dp = m.pip_size;
+    if (m.history) ticks = m.history.prices.map(Number);
+    if (m.tick) { dp = m.tick.pip_size ?? dp; ticks.push(Number(m.tick.quote)); ticks = ticks.slice(-1000); }
+    draw();
+  };
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+$('market').onchange = connect;
+connect();
+
+$('signup').onclick = () => go(true);
+$('login').onclick = () => go(false);
+$('logout').onclick = async () => { await fetch('/api/logout', { method:'POST' }); location.reload(); };
+start().catch(e => $('status').textContent = e.message);
+</script>
+</body>
+</html>
